@@ -2,6 +2,7 @@
 
 [![Maven Build](https://github.com/dboeckli/workflow-operaton-hello-world/actions/workflows/maven-build.yml/badge.svg)](https://github.com/dboeckli/workflow-operaton-hello-world/actions/workflows/maven-build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Bruno Reports](https://img.shields.io/badge/Bruno-reports-blue)](https://dboeckli.github.io/workflow-operaton-hello-world/)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=coverage)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
 [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
