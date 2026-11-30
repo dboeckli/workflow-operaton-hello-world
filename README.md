@@ -1,5 +1,13 @@
 # Operaton Hello World
 
+[![Maven Build](https://github.com/dboeckli/workflow-operaton-hello-world/actions/workflows/maven-build.yml/badge.svg)](https://github.com/dboeckli/workflow-operaton-hello-world/actions/workflows/maven-build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=coverage)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_workflow-operaton-hello-world&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_workflow-operaton-hello-world)
+
 ## Abstract
 
 `workflow-operaton-hello-world` is a Spring Boot reference application built on **Operaton** — the open-source
@@ -262,11 +270,14 @@ Voraussetzungen: `sbx` CLI, Secrets (`sbx secret set github` + `sbx secret set g
 (`sbx mcp add idea --url http://localhost:64342/stream --skip-ssrf-check`).
 
 ```powershell
-sbx run opencode `
-    --kit "git+https://codeberg.org/dboeckli/opencode-sandbox-kit.git#dir=opencode-agent" `
-    --template docker.io/domboeckli/sbx-opencode-tooling:latest `
+sbx run docker.io/domboeckli/sbx-opencode:latest `
     --skills=off `
     --static-mcp idea,k8s,docker `
     . `
     "C:\development\maven-repo:ro"
 ```
+
+## Credits
+
+Many thanks to **John Thompson** ([@springframeworkguru](https://github.com/springframeworkguru), [springframework.guru](https://springframework.guru))
+for his excellent Spring Framework / Spring Boot courses on Udemy.
