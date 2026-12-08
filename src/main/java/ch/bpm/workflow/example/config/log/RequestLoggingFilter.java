@@ -1,4 +1,4 @@
-package ch.bpm.workflow.example.config;
+package ch.bpm.workflow.example.config.log;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
