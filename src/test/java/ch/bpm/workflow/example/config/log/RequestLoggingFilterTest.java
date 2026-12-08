@@ -1,4 +1,4 @@
-package ch.bpm.workflow.example.config;
+package ch.bpm.workflow.example.config.log;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
