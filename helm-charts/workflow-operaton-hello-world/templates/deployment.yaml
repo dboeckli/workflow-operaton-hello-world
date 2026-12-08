@@ -45,6 +45,12 @@ spec:
               value: "{{ include "apifirst-server-jpa.serviceFQDN" . }}"
             - name: OPERATON_BPM_CLIENT_BASE_URL
               value: "http://localhost:{{ .Values.service.port }}/engine-rest"
+            - name: OPERATON_BPM_WEBAPP_NEO_ENABLED
+              value: "{{ .Values.neo.enabled }}"
+            - name: OPERATON_BPM_WEBAPP_NEO_APPLICATION_PATH
+              value: "{{ .Values.neo.applicationPath }}"
+            - name: OPERATON_BPM_WEBAPP_SESSION_COOKIE_PATH_ENFORCEMENT
+              value: "{{ .Values.webapp.sessionCookiePathEnforcement }}"
 
 
           ports:

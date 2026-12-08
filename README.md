@@ -42,6 +42,7 @@ graph LR
     subgraph App ["workflow-operaton-hello-world · Spring Boot :8080"]
         REST["REST API\n/restapi/*"]
         Webapps["Operaton Webapps\n/operaton"]
+        Neo["Operaton Webapps Neo (Preview)\n/neo"]
         Docs["OpenAPI / Swagger UI\n/swagger/*"]
         Engine["Operaton BPM Engine\n(Camunda 7 fork)"]
         Worker["External Task Worker\nsayHelloTopic"]
@@ -57,10 +58,12 @@ graph LR
 
     Client -->|"REST"| REST
     Client -->|"browser"| Webapps
+    Client -->|"browser"| Neo
     Client -->|"browser"| Docs
     Client -->|"browser"| LDAPUI
     REST --> Engine
     Webapps --> Engine
+    Neo --> Engine
     Worker -->|"poll / complete\n/engine-rest"| Engine
     Engine <--> H2
     Engine -->|"Java delegate\nCustomerApi"| ApiFirst
@@ -88,6 +91,9 @@ Use 8080 when started locally or 30080 in Kubernetes
 - Operaton Webapps (Cockpit/Tasklist/Admin):
   - http://localhost:8080/operaton/
   - http://localhost:30080/operaton/
+- Operaton Webapps Neo (Technical Preview, parallel zur klassischen GUI):
+  - http://localhost:8080/neo/
+  - http://localhost:30080/neo/
 - Actuator: 
   - http://localhost:8080/actuator
   - http://localhost:30080/actuator
