@@ -49,6 +49,11 @@ operaton:
       enabled: true
     admin-user:
       id: camunda-admin
+    webapp:
+      session-cookie-path-enforcement: true
+      neo:
+        enabled: true
+        application-path: /neo
     filter:
       create: All Tasks
     client:
