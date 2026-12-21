@@ -9,11 +9,19 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.web.server.ResponseStatusException;
+import org.testcontainers.containers.ComposeContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.io.File;
 
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
@@ -25,11 +33,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 @SpringBootTest
 @TestPropertySource(
         properties = { "operaton.bpm.job-execution.enabled=false", "operaton.bpm.client.disable-auto-fetching=true",
-                "spring.docker.compose.file=compose-it.yaml", "spring.docker.compose.stop.command=stop" })
+                "spring.datasource.hikari.jdbc-url=jdbc:h2:mem:WorkflowRestControllerIT" })
 @AutoConfigureMockMvc
 @ActiveProfiles(value = "local")
+@Testcontainers
 @Slf4j
 class WorkflowRestControllerIT {
+
+    private static final String LDAP_SERVICE = "ldap";
+
+    private static final int LDAP_PORT = 389;
+
+    @Container
+    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("WorkflowRestControllerIT",
+            new File("compose.yaml"))
+        .withServices(LDAP_SERVICE)
+        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck());
+
+    @DynamicPropertySource
+    static void configureProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.ldap.url", WorkflowRestControllerIT::ldapUrl);
+        registry.add("camunda-ldap-plugin.url", WorkflowRestControllerIT::ldapUrl);
+    }
+
+    private static String ldapUrl() {
+        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
+                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
+    }
 
     @Autowired
     private MockMvc mockMvc;

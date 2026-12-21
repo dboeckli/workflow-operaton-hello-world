@@ -1,12 +1,8 @@
 package ch.bpm.workflow.example.bpm;
 
+import ch.bpm.workflow.example.common.bpm.WorkflowException;
 import ch.bpm.workflow.example.common.bpm.variable.token.TokenVariable;
-import ch.bpm.workflow.example.config.RestApiConfiguration;
 import ch.bpm.workflow.example.util.config.TestCamundaClientConfiguration;
-import ch.guru.springframework.apifirst.client.CustomerApi;
-import ch.guru.springframework.apifirst.model.AddressDto;
-import ch.guru.springframework.apifirst.model.CustomerDto;
-import ch.guru.springframework.apifirst.model.NameDto;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,11 +13,12 @@ import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockserver.client.MockServerClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -31,16 +28,14 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.TestSocketUtils;
-import org.testcontainers.containers.MockServerContainer;
+import org.testcontainers.containers.ComposeContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 import javax.sql.DataSource;
-import java.util.ArrayList;
-import java.util.List;
+import java.io.File;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Stream;
 
 import static ch.bpm.workflow.example.common.bpm.WorkflowConstants.*;
@@ -54,21 +49,35 @@ import static org.awaitility.Awaitility.await;
 import static org.operaton.bpm.engine.test.assertions.bpmn.BpmnAwareTests.*;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockserver.model.HttpRequest.request;
-import static org.mockserver.model.HttpResponse.response;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(properties = { "operaton.bpm.job-execution.enabled=false",
         "operaton.bpm.generate-unique-process-engine-name=true",
         "operaton.bpm.generate-unique-process-application-name=true",
-        "spring.datasource.hikari.jdbc-url=jdbc:h2:mem:WorkflowWithMockServerBPMTest",
-        "spring.datasource.generate-unique-name=true" })
-@Testcontainers
+        "spring.datasource.hikari.jdbc-url=jdbc:h2:mem:WorkflowBPMIT", "spring.datasource.generate-unique-name=true" })
 @Deployment(resources = "process.bpmn")
+@Testcontainers
 @Slf4j
 @ActiveProfiles(value = "local")
 @Import(TestCamundaClientConfiguration.class)
-class WorkflowWithMockServerBPMTest {
+class WorkflowBPMIT {
+
+    private static final String LDAP_SERVICE = "ldap";
+
+    private static final int LDAP_PORT = 389;
+
+    private static final String APIFIRST_SERVICE = "apifirst-server-jpa";
+
+    private static final int APIFIRST_PORT = 8082;
+
+    @Container
+    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("WorkflowBPMIT", new File("compose.yaml"))
+        .withServices(LDAP_SERVICE, APIFIRST_SERVICE)
+        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck())
+        .withExposedService(APIFIRST_SERVICE, APIFIRST_PORT,
+                Wait.forHttp("/actuator/health/readiness").forPort(APIFIRST_PORT).forStatusCode(200));
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @LocalServerPort
     private int localServerPort;
@@ -84,31 +93,10 @@ class WorkflowWithMockServerBPMTest {
     @Autowired
     private DataSource dataSource;
 
-    // this version should correspond to the client version defined int the pom.xml
-    @Container
-    public MockServerContainer mockServer = new MockServerContainer(
-            DockerImageName.parse("mockserver/mockserver:9.4.1"));
-
-    @Autowired
-    CustomerApi customerApi;
-
-    @Autowired
-    RestApiConfiguration restApiConfiguration;
-
-    @Autowired
-    ObjectMapper objectMapper;
-
-    private MockServerClient mockServerClient;
-
     @BeforeEach
-    void setup() {
+    void setUp() {
         init(processEngine);
         log.info("### ProcessEngine started: {} with datasource {}", processEngine.getName(), dataSource);
-
-        mockServerClient = new MockServerClient(mockServer.getHost(), mockServer.getServerPort());
-        customerApi.getApiClient()
-            .setBasePath(restApiConfiguration.getProtocol() + "://" + mockServer.getHost() + ":"
-                    + mockServer.getServerPort() + "/" + restApiConfiguration.getContext());
     }
 
     @AfterEach
@@ -122,14 +110,23 @@ class WorkflowWithMockServerBPMTest {
         int randomPort = TestSocketUtils.findAvailableTcpPort();
         log.info("### Reserving randomPort: " + randomPort);
         registry.add("server.port", () -> randomPort);
+        registry.add("spring.ldap.url", WorkflowBPMIT::ldapUrl);
+        registry.add("camunda-ldap-plugin.url", WorkflowBPMIT::ldapUrl);
+        registry.add("application.apifirst-server-jpa.host",
+                () -> COMPOSE_CONTAINER.getServiceHost(APIFIRST_SERVICE, APIFIRST_PORT));
+        registry.add("application.apifirst-server-jpa.port",
+                () -> String.valueOf(COMPOSE_CONTAINER.getServicePort(APIFIRST_SERVICE, APIFIRST_PORT)));
+    }
+
+    private static String ldapUrl() {
+        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
+                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
     }
 
     @ParameterizedTest
     @MethodSource("happyPathTestParameters")
-    void shouldExecuteHappyPath(String inputVariable, String expectedActivity, String expectedName)
+    void test_shouldExecuteHappyPath(String inputVariable, String expectedActivity, String expectedName)
             throws JsonProcessingException {
-        createExpectedMockserverResponse();
-
         // when
         ProcessInstance processInstance = runtimeService.startProcessInstanceByKey(PROCESS_DEFINITION_KEY, BUSINESS_KEY,
                 Map.of(INPUT_VARIABLE_NAME, inputVariable));
@@ -171,6 +168,55 @@ class WorkflowWithMockServerBPMTest {
         return Stream.of(Arguments.of(generatedName, "Set_User03_To_Default", "Default"),
                 Arguments.of("eder", "Set_User03_To_Eder", "Eder"),
                 Arguments.of("pumukel", "Set_User03_To_Pumukel", "Pumukel"));
+    }
+
+    @Test
+    void test_shouldExecuteHappyPathWithFail() throws JsonProcessingException {
+        // when
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey(PROCESS_DEFINITION_KEY, BUSINESS_KEY,
+                Map.of(INPUT_VARIABLE_NAME, "fail"));
+
+        assertStarted(processInstance, "fail");
+        assertValidateInputWaiting(processInstance);
+        execute(job()); // push forward
+
+        assertThat(processInstance).isWaitingAt("Service_for_Script");
+        execute(job());
+        assertThat(processInstance).hasPassed("Service_for_Script");
+        execute(job());
+
+        assertThat(processInstance).isWaitingAt("Set_User03_To_Default");
+        execute(job());
+        assertThat(processInstance).hasPassed("Set_User03_To_Default");
+        assertUser3(processInstance, "Default");
+        execute(job());
+
+        assertExternalTaskRunning(processInstance);
+        execute(job());
+        assertSayHelloTask(processInstance);
+        claim(task(), "admin");
+        assertEquals("admin", task().getAssignee());
+        complete(task());
+        execute(job());
+
+        assertCompleted(processInstance);
+        execute(job());
+        // Now it fails in the delegate
+        assertThat(processInstance).hasPassed("Error_in_delegate");
+        assertThat(processInstance).isWaitingAt("say-hello");
+        assertEquals(BUSINESS_EXCEPTION, this.getTokenVariable(processInstance).getStatus());
+        claim(task(), "admin");
+        complete(task());
+        execute(job());
+
+        assertCompleted(processInstance);
+        execute(job());
+        assertThat(processInstance).hasPassed("Activity_say_hello-via_delegate");
+        assertThat(processInstance).isWaitingAt("Activity_say_hello-via_delegate");
+        assertEquals(FINISHED, this.getTokenVariable(processInstance).getStatus());
+        execute(job());
+
+        assertThat(processInstance).isEnded();
     }
 
     private void assertStarted(ProcessInstance processInstance, String inputVariable) {
@@ -247,39 +293,22 @@ class WorkflowWithMockServerBPMTest {
                         "Token status should be FINISHED"));
     }
 
-    private void createExpectedMockserverResponse() {
-        List<CustomerDto> customers = new ArrayList<>();
-        CustomerDto customer1 = CustomerDto.builder()
-            .id(UUID.randomUUID())
-            .name(NameDto.builder().firstName("John").lastName("Doe").build())
-            .shipToAddress(AddressDto.builder()
-                .addressLine1("123 Main St")
-                .city("New York")
-                .city("NY")
-                .state("NY")
-                .zip("10001")
-                .build())
-            .billToAddress(AddressDto.builder()
-                .addressLine1("456 Elm St")
-                .city("Los Angeles")
-                .city("CA")
-                .state("CA")
-                .zip("90001")
-                .build())
-            .build();
-        customers.add(customer1);
+    @Test
+    void test_invalidInput_shoudFail() {
+        // when
+        WorkflowException thrown = Assertions.assertThrows(WorkflowException.class,
+                () -> runtimeService.startProcessInstanceByKey(PROCESS_DEFINITION_KEY, BUSINESS_KEY));
 
-        String customersJson;
-        try {
-            customersJson = objectMapper.writeValueAsString(customers);
-        }
-        catch (JsonProcessingException e) {
-            throw new RuntimeException("Failed to convert customers to JSON", e);
-        }
-        mockServerClient.when(request().withMethod("GET").withPath("/v1/customers"))
-            .respond(response().withStatusCode(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody(customersJson));
+        Assertions.assertEquals("Variable " + INPUT_VARIABLE_NAME + " not found or empty", thrown.getMessage());
+    }
+
+    @Test
+    void test_emptyInput_shoudFail() {
+        // when
+        WorkflowException thrown = Assertions.assertThrows(WorkflowException.class, () -> runtimeService
+            .startProcessInstanceByKey(PROCESS_DEFINITION_KEY, BUSINESS_KEY, Map.of(INPUT_VARIABLE_NAME, "")));
+
+        Assertions.assertEquals("Variable " + INPUT_VARIABLE_NAME + " not found or empty", thrown.getMessage());
     }
 
     private TokenVariable getTokenVariable(ProcessInstance processInstance) {
