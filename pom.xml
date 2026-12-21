@@ -70,7 +70,7 @@
     <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
     <merge-yaml-plugin.version>1.4</merge-yaml-plugin.version>
 
-    <!-- When upgrading, set version in WorkflowWithMockServerBPMTest as well -->
+    <!-- When upgrading, set version in BPMIT tests as well -->
     <mock-server.version>9.4.1</mock-server.version>
 
     <!-- Sonar -->
@@ -452,8 +452,6 @@
                 </includes>
                 <excludes>
                   <exclude>**/*IT.java</exclude>
-                  <exclude>**/*BPM.java</exclude>
-                  <exclude>**/*BPMTest.java</exclude>
                 </excludes>
               </configuration>
             </execution>
@@ -473,23 +471,7 @@
                 <excludes>
                   <exclude>**/*Tests.java</exclude>
                   <exclude>**/*Test.java</exclude>
-                  <exclude>**/*Spec.java</exclude>
-                  <exclude>**/*BPM.java</exclude>
-                  <exclude>**/*BPMTest.java</exclude>
                 </excludes>
-              </configuration>
-            </execution>
-            <execution>
-              <id>perform-bpmaware-integration-test</id>
-              <goals>
-                <goal>test</goal>
-              </goals>
-              <configuration>
-                <!--suppress UnresolvedMavenProperty -->
-                <argLine>${argLine} -XX:+EnableDynamicAgentLoading -Xshare:off</argLine>
-                <includes>
-                  <include>**/*BPMTest.java</include>
-                </includes>
               </configuration>
             </execution>
           </executions>

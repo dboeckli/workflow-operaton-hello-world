@@ -26,17 +26,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.TestSocketUtils;
+import org.testcontainers.containers.ComposeContainer;
 import org.testcontainers.containers.MockServerContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import javax.sql.DataSource;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -61,14 +65,25 @@ import static org.mockserver.model.HttpResponse.response;
 @TestPropertySource(properties = { "operaton.bpm.job-execution.enabled=false",
         "operaton.bpm.generate-unique-process-engine-name=true",
         "operaton.bpm.generate-unique-process-application-name=true",
-        "spring.datasource.hikari.jdbc-url=jdbc:h2:mem:WorkflowWithMockServerBPMTest",
+        "spring.datasource.hikari.jdbc-url=jdbc:h2:mem:WorkflowWithMockServerBPMIT",
         "spring.datasource.generate-unique-name=true" })
 @Testcontainers
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Deployment(resources = "process.bpmn")
 @Slf4j
 @ActiveProfiles(value = "local")
 @Import(TestCamundaClientConfiguration.class)
-class WorkflowWithMockServerBPMTest {
+class WorkflowWithMockServerBPMIT {
+
+    private static final String LDAP_SERVICE = "ldap";
+
+    private static final int LDAP_PORT = 389;
+
+    @Container
+    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("WorkflowWithMockServerBPMIT",
+            new File("compose.yaml"))
+        .withServices(LDAP_SERVICE)
+        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck());
 
     @LocalServerPort
     private int localServerPort;
@@ -122,6 +137,13 @@ class WorkflowWithMockServerBPMTest {
         int randomPort = TestSocketUtils.findAvailableTcpPort();
         log.info("### Reserving randomPort: " + randomPort);
         registry.add("server.port", () -> randomPort);
+        registry.add("spring.ldap.url", WorkflowWithMockServerBPMIT::ldapUrl);
+        registry.add("camunda-ldap-plugin.url", WorkflowWithMockServerBPMIT::ldapUrl);
+    }
+
+    private static String ldapUrl() {
+        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
+                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
     }
 
     @ParameterizedTest

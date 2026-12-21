@@ -23,13 +23,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.TestSocketUtils;
+import org.testcontainers.containers.ComposeContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
+import java.io.File;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -49,13 +55,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @TestPropertySource(properties = { "operaton.bpm.job-execution.enabled=false",
         "operaton.bpm.generate-unique-process-engine-name=true",
         "operaton.bpm.generate-unique-process-application-name=true",
-        "spring.datasource.hikari.jdbc-url=jdbc:h2:mem:WorkflowBPMTest", "spring.datasource.generate-unique-name=true",
-        "spring.docker.compose.file=compose.yaml" })
+        "spring.datasource.hikari.jdbc-url=jdbc:h2:mem:WorkflowBPMIT", "spring.datasource.generate-unique-name=true" })
 @Deployment(resources = "process.bpmn")
+@Testcontainers
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Slf4j
 @ActiveProfiles(value = "local")
 @Import(TestCamundaClientConfiguration.class)
-class WorkflowBPMTest {
+class WorkflowBPMIT {
+
+    private static final String LDAP_SERVICE = "ldap";
+
+    private static final int LDAP_PORT = 389;
+
+    private static final String APIFIRST_SERVICE = "apifirst-server-jpa";
+
+    private static final int APIFIRST_PORT = 8082;
+
+    @Container
+    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("WorkflowBPMIT", new File("compose.yaml"))
+        .withServices(LDAP_SERVICE, APIFIRST_SERVICE)
+        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck())
+        .withExposedService(APIFIRST_SERVICE, APIFIRST_PORT,
+                Wait.forHttp("/actuator/health/readiness").forPort(APIFIRST_PORT).forStatusCode(200));
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -90,6 +112,17 @@ class WorkflowBPMTest {
         int randomPort = TestSocketUtils.findAvailableTcpPort();
         log.info("### Reserving randomPort: " + randomPort);
         registry.add("server.port", () -> randomPort);
+        registry.add("spring.ldap.url", WorkflowBPMIT::ldapUrl);
+        registry.add("camunda-ldap-plugin.url", WorkflowBPMIT::ldapUrl);
+        registry.add("application.apifirst-server-jpa.host",
+                () -> COMPOSE_CONTAINER.getServiceHost(APIFIRST_SERVICE, APIFIRST_PORT));
+        registry.add("application.apifirst-server-jpa.port",
+                () -> String.valueOf(COMPOSE_CONTAINER.getServicePort(APIFIRST_SERVICE, APIFIRST_PORT)));
+    }
+
+    private static String ldapUrl() {
+        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
+                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
     }
 
     @ParameterizedTest
