@@ -1,6 +1,7 @@
 package ch.bpm.workflow.example.controller;
 
 import ch.bpm.workflow.example.controller.dto.PingResponse;
+import ch.bpm.workflow.example.util.ComposeTestSupport;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -20,8 +21,6 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.io.File;
-
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -37,25 +36,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class PingRestControllerIT {
 
-    private static final String LDAP_SERVICE = "ldap";
-
-    private static final int LDAP_PORT = 389;
-
     @Container
-    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("PingRestControllerIT",
-            new File("compose.yaml"))
-        .withServices(LDAP_SERVICE)
-        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck());
+    static final ComposeContainer COMPOSE_CONTAINER = ComposeTestSupport.composeContainer(PingRestControllerIT.class)
+        .withServices(ComposeTestSupport.LDAP_SERVICE)
+        .withExposedService(ComposeTestSupport.LDAP_SERVICE, ComposeTestSupport.LDAP_PORT, Wait.forHealthcheck());
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.ldap.url", PingRestControllerIT::ldapUrl);
-        registry.add("camunda-ldap-plugin.url", PingRestControllerIT::ldapUrl);
-    }
-
-    private static String ldapUrl() {
-        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
-                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
+        ComposeTestSupport.registerLdapProperties(registry, COMPOSE_CONTAINER);
     }
 
     @Autowired

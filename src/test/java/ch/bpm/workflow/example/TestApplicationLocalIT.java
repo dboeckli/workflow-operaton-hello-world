@@ -1,6 +1,7 @@
 package ch.bpm.workflow.example;
 
 import ch.bpm.workflow.example.ldap.PersonService;
+import ch.bpm.workflow.example.util.ComposeTestSupport;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
@@ -17,8 +18,6 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.io.File;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,24 +33,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @Slf4j
 class TestApplicationLocalIT {
 
-    private static final String LDAP_SERVICE = "ldap";
-
-    private static final int LDAP_PORT = 389;
-
     @Container
-    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("TestApplicationLocalIT",
-            new File("compose.yaml"))
-        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck());
+    static final ComposeContainer COMPOSE_CONTAINER = ComposeTestSupport.composeContainer(TestApplicationLocalIT.class)
+        .withExposedService(ComposeTestSupport.LDAP_SERVICE, ComposeTestSupport.LDAP_PORT, Wait.forHealthcheck());
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.ldap.url", TestApplicationLocalIT::ldapUrl);
-        registry.add("camunda-ldap-plugin.url", TestApplicationLocalIT::ldapUrl);
-    }
-
-    private static String ldapUrl() {
-        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
-                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
+        ComposeTestSupport.registerLdapProperties(registry, COMPOSE_CONTAINER);
     }
 
     @Autowired

@@ -2,6 +2,7 @@ package ch.bpm.workflow.example.bpm;
 
 import ch.bpm.workflow.example.common.bpm.variable.token.TokenVariable;
 import ch.bpm.workflow.example.config.RestApiConfiguration;
+import ch.bpm.workflow.example.util.ComposeTestSupport;
 import ch.bpm.workflow.example.util.config.TestCamundaClientConfiguration;
 import ch.guru.springframework.apifirst.client.CustomerApi;
 import ch.guru.springframework.apifirst.model.AddressDto;
@@ -40,7 +41,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import javax.sql.DataSource;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -75,15 +75,11 @@ import static org.mockserver.model.HttpResponse.response;
 @Import(TestCamundaClientConfiguration.class)
 class WorkflowWithMockServerBPMIT {
 
-    private static final String LDAP_SERVICE = "ldap";
-
-    private static final int LDAP_PORT = 389;
-
     @Container
-    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("WorkflowWithMockServerBPMIT",
-            new File("compose.yaml"))
-        .withServices(LDAP_SERVICE)
-        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck());
+    static final ComposeContainer COMPOSE_CONTAINER = ComposeTestSupport
+        .composeContainer(WorkflowWithMockServerBPMIT.class)
+        .withServices(ComposeTestSupport.LDAP_SERVICE)
+        .withExposedService(ComposeTestSupport.LDAP_SERVICE, ComposeTestSupport.LDAP_PORT, Wait.forHealthcheck());
 
     @LocalServerPort
     private int localServerPort;
@@ -137,13 +133,7 @@ class WorkflowWithMockServerBPMIT {
         int randomPort = TestSocketUtils.findAvailableTcpPort();
         log.info("### Reserving randomPort: " + randomPort);
         registry.add("server.port", () -> randomPort);
-        registry.add("spring.ldap.url", WorkflowWithMockServerBPMIT::ldapUrl);
-        registry.add("camunda-ldap-plugin.url", WorkflowWithMockServerBPMIT::ldapUrl);
-    }
-
-    private static String ldapUrl() {
-        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
-                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
+        ComposeTestSupport.registerLdapProperties(registry, COMPOSE_CONTAINER);
     }
 
     @ParameterizedTest
