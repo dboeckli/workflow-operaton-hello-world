@@ -1,5 +1,6 @@
 package ch.bpm.workflow.example.controller;
 
+import ch.bpm.workflow.example.util.ComposeTestSupport;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -22,8 +23,6 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.io.File;
-
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,25 +41,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 @Slf4j
 class WorkflowRestControllerIT {
 
-    private static final String LDAP_SERVICE = "ldap";
-
-    private static final int LDAP_PORT = 389;
-
     @Container
-    static final ComposeContainer COMPOSE_CONTAINER = new ComposeContainer("WorkflowRestControllerIT",
-            new File("compose.yaml"))
-        .withServices(LDAP_SERVICE)
-        .withExposedService(LDAP_SERVICE, LDAP_PORT, Wait.forHealthcheck());
+    static final ComposeContainer COMPOSE_CONTAINER = ComposeTestSupport
+        .composeContainer(WorkflowRestControllerIT.class)
+        .withServices(ComposeTestSupport.LDAP_SERVICE)
+        .withExposedService(ComposeTestSupport.LDAP_SERVICE, ComposeTestSupport.LDAP_PORT, Wait.forHealthcheck());
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.ldap.url", WorkflowRestControllerIT::ldapUrl);
-        registry.add("camunda-ldap-plugin.url", WorkflowRestControllerIT::ldapUrl);
-    }
-
-    private static String ldapUrl() {
-        return "ldap://" + COMPOSE_CONTAINER.getServiceHost(LDAP_SERVICE, LDAP_PORT) + ":"
-                + COMPOSE_CONTAINER.getServicePort(LDAP_SERVICE, LDAP_PORT);
+        ComposeTestSupport.registerLdapProperties(registry, COMPOSE_CONTAINER);
     }
 
     @Autowired
