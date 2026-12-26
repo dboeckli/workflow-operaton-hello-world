@@ -29,5 +29,7 @@ Siehe README.md für Build/Kubernetes/Helm-Anleitung.
 
 ## Hinweise
 
+- Webapps Neo (Preact-SPA, Technical Preview) ist additiv parallel aktiviert unter `/neo`
+  (`operaton.bpm.webapp.neo.enabled` / `operaton.bpm.webapp.neo.application-path`); die klassische GUI bleibt unter `/operaton/`.
 - Registry-/Migrations-Entscheidungen: opencode-sandbox-kit Buchhaltung #44.
 - Onboarding-Drehbuch: opencode-sandbox-kit #45 (dieses Projekt: Issue #188).

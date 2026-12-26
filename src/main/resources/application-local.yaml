@@ -31,7 +31,7 @@ spring:
       stop:
         command: down
       skip:
-        in-tests: false
+        in-tests: true
 
   ldap:
     url: ldap://localhost:389
@@ -49,6 +49,11 @@ operaton:
       enabled: true
     admin-user:
       id: camunda-admin
+    webapp:
+      session-cookie-path-enforcement: true
+      neo:
+        enabled: true
+        application-path: /neo
     filter:
       create: All Tasks
     client:

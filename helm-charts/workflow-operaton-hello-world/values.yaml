@@ -11,6 +11,13 @@ spring:
   profiles:
     active: local
 
+neo:
+  enabled: true
+  applicationPath: /neo
+
+webapp:
+  sessionCookiePathEnforcement: true
+
 # Fixed short name for the LDAP subchart so service names/FQDNs stay short.
 workflow-operaton-hello-world-ldap:
   fullnameOverride: ldap

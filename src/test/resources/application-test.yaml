@@ -26,6 +26,11 @@ operaton:
       enabled: true
     admin-user:
       id: camunda-admin
+    webapp:
+      session-cookie-path-enforcement: true
+      neo:
+        enabled: true
+        application-path: /neo
     client:
       base-url: http://localhost:8080/engine-rest
       lock-duration: 10000 # defines how many milliseconds the External Tasks are locked until they can be fetched again
